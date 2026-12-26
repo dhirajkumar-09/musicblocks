@@ -9059,6 +9059,67 @@ describe("Spatial grid indexing", () => {
             expect(trimBlocks.redoActionHistory).toEqual([{ type: "trash", blockId: 100 }]);
         });
 
+        it("keeps redone trash and undone restore actions in live history when trimTrashHistory runs", async () => {
+            const createTrashBlocksFixture = () => {
+                const activity = {
+                    ...mockActivity,
+                    palettes: { dict: {} },
+                    refreshCanvas: jest.fn(),
+                    trashcan: { stopHighlightAnimation: jest.fn() },
+                    _restoreTrashById: jest.fn()
+                };
+                const instance = new Blocks(activity);
+                instance.captureStackPreview = jest.fn().mockReturnValue(null);
+                instance._cleanupStacks = jest.fn();
+                instance._dockStack = jest.fn().mockResolvedValue(false);
+                instance.disposeBlock = jest.fn();
+                instance.findDragGroup = jest.fn(root => {
+                    instance.dragGroup = [root];
+                });
+
+                instance.trashStacks = Array.from({ length: 100 }, (_, index) => index);
+                instance.blockList[200] = {
+                    blockIndex: 200,
+                    name: "dummy",
+                    connections: [null],
+                    container: null,
+                    protoblock: { style: "normal", parameter: false, staticLabels: ["test"] },
+                    hide: jest.fn()
+                };
+                return instance;
+            };
+
+            const redoBlocks = createTrashBlocksFixture();
+            const trashAction = { type: "trash", blockId: 200, from: { parent: null, slot: null } };
+            redoBlocks.redoActionHistory = [trashAction];
+
+            await redoBlocks.redoAction();
+
+            expect(redoBlocks.trashStacks).toHaveLength(100);
+            expect(redoBlocks.trashStacks[0]).toBe(1);
+            expect(redoBlocks.trashStacks).toContain(200);
+            expect(redoBlocks.actionHistory).toEqual([trashAction]);
+
+            await redoBlocks.undoAction();
+            expect(redoBlocks.activity._restoreTrashById).toHaveBeenCalledWith(200);
+            expect(redoBlocks.redoActionHistory).toEqual([trashAction]);
+
+            const undoRestoreBlocks = createTrashBlocksFixture();
+            const restoreAction = { type: "restore", blockId: 200 };
+            undoRestoreBlocks.actionHistory = [restoreAction];
+
+            await undoRestoreBlocks.undoAction();
+
+            expect(undoRestoreBlocks.trashStacks).toHaveLength(100);
+            expect(undoRestoreBlocks.trashStacks[0]).toBe(1);
+            expect(undoRestoreBlocks.trashStacks).toContain(200);
+            expect(undoRestoreBlocks.redoActionHistory).toEqual([restoreAction]);
+
+            await undoRestoreBlocks.redoAction();
+            expect(undoRestoreBlocks.activity._restoreTrashById).toHaveBeenCalledWith(200);
+            expect(undoRestoreBlocks.actionHistory).toEqual([restoreAction]);
+        });
+
         it("empty-grid fallback also skips an undefined slot, not just a disposed (null) one", () => {
             // The fallback used to test `!== null`, which would still return
             // a hole/undefined slot -- only disposeBlock's exact `null`

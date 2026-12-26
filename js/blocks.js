@@ -9175,6 +9175,18 @@ class Blocks {
          */
         this.trimTrashHistory = () => {
             const MAX_TRASH_UNDO = 100;
+            const pruneInPlace = (entries, predicate) => {
+                if (!Array.isArray(entries)) {
+                    return;
+                }
+                let writeIndex = 0;
+                for (let i = 0; i < entries.length; i++) {
+                    if (predicate(entries[i])) {
+                        entries[writeIndex++] = entries[i];
+                    }
+                }
+                entries.length = writeIndex;
+            };
 
             while (this.trashStacks.length > MAX_TRASH_UNDO) {
                 const removed = this.trashStacks.shift();
@@ -9201,8 +9213,10 @@ class Blocks {
                         action.to?.parent
                     ].some(id => id !== null && id !== undefined && evictedIds.has(String(id)));
 
-                this.actionHistory = this.actionHistory.filter(isStillRestorable);
-                this.redoActionHistory = this.redoActionHistory.filter(isStillRestorable);
+                // Prune in place so an active _undoStep/_redoStep keeps its live history reference
+                // while explicit history replacements (e.g. project reset) remain isolated.
+                pruneInPlace(this.actionHistory, isStillRestorable);
+                pruneInPlace(this.redoActionHistory, isStillRestorable);
 
                 for (let i = 0; i < evictedGroup.length; i++) {
                     this.disposeBlock(evictedGroup[i]);
