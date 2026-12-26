@@ -1458,15 +1458,24 @@ class Logo {
             firstDockType === "textout" ||
             firstDockType === "booleanout"
         ) {
+            // Detached or orphaned output blocks can reach parseArg with no valid parent block.
+            const isInPrintStatusContext = () => {
+                const parentId = currentBlock.connections?.[0];
+                return Boolean(
+                    logo.inStatusMatrix &&
+                    parentId !== null &&
+                    parentId !== undefined &&
+                    parentId in logo.blockList &&
+                    logo.blockList[parentId]?.name === "print"
+                );
+            };
+
             switch (blockName) {
                 case "dectofrac":
-                    if (
-                        logo.inStatusMatrix &&
-                        logo.blockList[currentBlock.connections[0]].name === "print"
-                    ) {
+                    if (isInPrintStatusContext()) {
                         logo.statusFields.push([blk, "dectofrac"]);
                     } else {
-                        const cblk = currentBlock.connections[1];
+                        const cblk = currentBlock.connections?.[1];
                         if (cblk === null || cblk === undefined) {
                             logo.deps.errorHandler(NOINPUTERRORMSG, blk);
                             currentBlock.value = 0;
@@ -1483,10 +1492,7 @@ class Logo {
                     break;
 
                 case "hue":
-                    if (
-                        logo.inStatusMatrix &&
-                        logo.blockList[currentBlock.connections[0]].name === "print"
-                    ) {
+                    if (isInPrintStatusContext()) {
                         logo.statusFields.push([blk, "color"]);
                     } else {
                         currentBlock.value = tur.painter.color;

@@ -5411,6 +5411,54 @@ describe("Logo parseArg", () => {
             expect(logo.blockList[1].value).toBe(75);
         });
 
+        test("dectofrac and hue handle detached or missing parent in status matrix (#10213)", () => {
+            logo.inStatusMatrix = true;
+            logo.statusFields = [];
+            logo.blockList = [
+                {
+                    name: "dectofrac",
+                    value: null,
+                    connections: [null, 1],
+                    protoblock: { parameter: false, dockTypes: ["numberout"] },
+                    isValueBlock: () => false
+                },
+                {
+                    name: "number",
+                    value: 0.5,
+                    protoblock: { parameter: false },
+                    isValueBlock: () => true
+                },
+                {
+                    name: "dectofrac",
+                    value: null,
+                    connections: [99, null],
+                    protoblock: { parameter: false, dockTypes: ["numberout"] },
+                    isValueBlock: () => false
+                },
+                {
+                    name: "hue",
+                    value: null,
+                    connections: [null],
+                    protoblock: { parameter: false, dockTypes: ["numberout"] },
+                    isValueBlock: () => false
+                },
+                {
+                    name: "hue",
+                    value: null,
+                    connections: [99],
+                    protoblock: { parameter: false, dockTypes: ["numberout"] },
+                    isValueBlock: () => false
+                }
+            ];
+
+            expect(logo.parseArg(logo, 0, 0, null, null)).toBe("0.5");
+            expect(logo.parseArg(logo, 0, 2, null, null)).toBe(0);
+            expect(mockActivity.errorMsg).toHaveBeenCalledWith(NOINPUTERRORMSG, 2);
+            expect(logo.parseArg(logo, 0, 3, null, null)).toBe(75);
+            expect(logo.parseArg(logo, 0, 4, null, null)).toBe(75);
+            expect(logo.statusFields).toEqual([]);
+        });
+
         test("returnValue with empty returns stack returns 0", () => {
             logo.returns[0] = [];
             logo.blockList = [makeNumArgBlock("returnValue")];
