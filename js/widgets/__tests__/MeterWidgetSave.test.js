@@ -87,4 +87,38 @@ describe("MeterWidgetSave", () => {
 
         expect(loadNewBlocks).toHaveBeenCalledWith([]);
     });
+
+    test("uses translated default action name when saving strong beats", () => {
+        const originalTranslate = global._;
+        global._ = key => (key === "action" ? "acción" : key);
+
+        try {
+            widget._strongBeats = [false, true, false];
+            widget._save();
+
+            expect(loadNewBlocks).toHaveBeenCalledWith([
+                [0, "onbeatdo", 100, 100, [null, 1, 2, null]],
+                [1, ["number", { value: 2 }], 0, 0, [0]],
+                [2, ["text", { value: "acción" }], 0, 0, [0]]
+            ]);
+
+            loadNewBlocks.mockClear();
+            widget._strongBeats = [true, false, true, false, true, false];
+            widget._save();
+
+            expect(loadNewBlocks).toHaveBeenCalledWith([
+                [0, "onbeatdo", 100, 100, [null, 1, 2, 3]],
+                [1, ["number", { value: 1 }], 0, 0, [0]],
+                [2, ["text", { value: "acción" }], 0, 0, [0]],
+                [3, "onbeatdo", 0, 0, [0, 4, 5, 6]],
+                [4, ["number", { value: 3 }], 0, 0, [3]],
+                [5, ["text", { value: "acción" }], 0, 0, [3]],
+                [6, "onbeatdo", 0, 0, [3, 7, 8, null]],
+                [7, ["number", { value: 5 }], 0, 0, [6]],
+                [8, ["text", { value: "acción" }], 0, 0, [6]]
+            ]);
+        } finally {
+            global._ = originalTranslate;
+        }
+    });
 });
