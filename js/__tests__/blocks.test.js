@@ -10570,3 +10570,72 @@ describe("adjustDocks - customNote preservation", () => {
         expect(blocks.updateBlockText).toHaveBeenCalledWith(0);
     });
 });
+
+describe("deleteNextDefault - note placeholder vspace cleanup (#11766)", () => {
+    let mockActivity;
+
+    beforeEach(() => {
+        mockActivity = {
+            storage: {},
+            trashcan: {},
+            turtles: {},
+            boundary: {},
+            macroDict: {},
+            palettes: { dict: {}, show: jest.fn() },
+            logo: { synth: { loadSynth: jest.fn() } },
+            blocksContainer: { x: 0, y: 0 },
+            canvas: { width: 800, height: 600 },
+            refreshCanvas: jest.fn(),
+            errorMsg: jest.fn(),
+            setSelectionMode: jest.fn(),
+            stopLoadAnimation: jest.fn(),
+            setHomeContainers: jest.fn(),
+            __tick: jest.fn()
+        };
+    });
+
+    it("removes both placeholder vspace and rest2 pushed below a restored note stack", () => {
+        const blocks = new Blocks(mockActivity);
+
+        // Simulate note -> restoredVspace -> pitch -> hidden -> placeholderVspace -> rest2
+        blocks.blockList = [
+            { name: "newnote", connections: [null, 99, 1, null] }, // 0
+            { name: "vspace", connections: [0, 2], trash: false, hide: jest.fn() }, // 1
+            { name: "pitch", connections: [1, 98, 3] }, // 2
+            { name: "hidden", connections: [2, 4] }, // 3
+            { name: "vspace", connections: [3, 5], trash: false, hide: jest.fn() }, // 4
+            { name: "rest2", connections: [4, null], trash: false, hide: jest.fn() } // 5
+        ];
+
+        blocks.deleteNextDefault(3);
+
+        expect(blocks.blockList[3].connections[1]).toBeNull();
+        expect(blocks.blockList[4].trash).toBe(true);
+        expect(blocks.blockList[4].hide).toHaveBeenCalled();
+        expect(blocks.blockList[4].connections).toEqual([null, null]);
+        expect(blocks.blockList[5].trash).toBe(true);
+        expect(blocks.blockList[5].hide).toHaveBeenCalled();
+        expect(blocks.blockList[5].connections).toEqual([null, null]);
+        expect(blocks.blockList[1].trash).toBe(false);
+    });
+
+    it("removes only rest2 and preserves top vspace when a block is inserted above rest2", () => {
+        const blocks = new Blocks(mockActivity);
+
+        // Simulate note -> topVspace -> pitch -> rest2 (normal insertion before rest2)
+        blocks.blockList = [
+            { name: "newnote", connections: [null, 99, 1, null] }, // 0
+            { name: "vspace", connections: [0, 2], trash: false, hide: jest.fn() }, // 1
+            { name: "pitch", connections: [1, 98, 3] }, // 2
+            { name: "rest2", connections: [2, null], trash: false, hide: jest.fn() } // 3
+        ];
+
+        blocks.deleteNextDefault(2);
+
+        expect(blocks.blockList[2].connections[2]).toBeNull();
+        expect(blocks.blockList[3].trash).toBe(true);
+        expect(blocks.blockList[3].hide).toHaveBeenCalled();
+        expect(blocks.blockList[1].trash).toBe(false);
+        expect(blocks.blockList[1].hide).not.toHaveBeenCalled();
+    });
+});

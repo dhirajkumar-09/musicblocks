@@ -2514,18 +2514,58 @@ class Blocks {
                     return;
                 }
 
-                while (last(thisBlockobj.connections) !== null) {
+                while (
+                    thisBlockobj &&
+                    thisBlockobj.connections.length > 1 &&
+                    last(thisBlockobj.connections) !== null
+                ) {
                     const lastc = thisBlockobj.connections.length - 1;
                     const i = thisBlockobj.connections[lastc];
-                    if (this.blockList[i].name === "rest2") {
-                        const silenceBlock = i;
-                        const silenceBlockobj = this.blockList[silenceBlock];
+                    const nextBlock = this.blockList[i];
+                    if (!nextBlock) {
+                        break;
+                    }
+
+                    // Undo/docking can push a default [vspace -> rest2] placeholder
+                    // below an inserted stack; remove both so no stray vspace remains.
+                    let vspaceBlock = null;
+                    let silenceBlockobj = null;
+                    if (nextBlock.name === "rest2") {
+                        silenceBlockobj = nextBlock;
+                    } else if (nextBlock.name === "vspace") {
+                        const afterVspace = last(nextBlock.connections);
+                        if (
+                            afterVspace !== null &&
+                            afterVspace !== undefined &&
+                            this.blockList[afterVspace]?.name === "rest2"
+                        ) {
+                            vspaceBlock = nextBlock;
+                            silenceBlockobj = this.blockList[afterVspace];
+                        }
+                    }
+
+                    if (silenceBlockobj) {
+                        const parentBlockId = nextBlock.connections[0];
+                        const afterSilence = silenceBlockobj.connections[1];
                         silenceBlockobj.hide();
                         silenceBlockobj.trash = true;
-                        thisBlockobj.connections[lastc] = silenceBlockobj.connections[1];
+                        silenceBlockobj.connections = [null, null];
+                        if (vspaceBlock) {
+                            vspaceBlock.hide();
+                            vspaceBlock.trash = true;
+                            vspaceBlock.connections = [null, null];
+                        }
+                        thisBlockobj.connections[lastc] = afterSilence;
+                        if (
+                            afterSilence !== null &&
+                            afterSilence !== undefined &&
+                            this.blockList[afterSilence]
+                        ) {
+                            this.blockList[afterSilence].connections[0] = parentBlockId;
+                        }
                         break;
                     } else {
-                        thisBlockobj = this.blockList[i];
+                        thisBlockobj = nextBlock;
                     }
                 }
             }
